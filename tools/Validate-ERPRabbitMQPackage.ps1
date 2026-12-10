@@ -9,6 +9,7 @@ $xmlFiles=@(
  "InformationRegisters/ERP_ЗапросыРегистрацииEOR.xml",
  "InformationRegisters/ERP_СвязиEOR.xml",
  "InformationRegisters/ERP_ВходящиеСобытияEOR.xml",
+ "InformationRegisters/ERP_ВходящиеСобытияPDM.xml",
  "CommonModules/ERP_RabbitMQТранспорт.xml",
  "CommonModules/ERP_RabbitMQOutbox.xml",
  "CommonModules/ERP_RabbitMQInbox.xml",
@@ -23,7 +24,7 @@ $config=Get-Content -LiteralPath (Join-Path $Root "Configuration.xml") -Raw -Enc
 foreach($n in @("ERP_RabbitMQТранспорт","ERP_RabbitMQOutbox","ERP_RabbitMQInbox","ERP_RabbitMQConsumer")){
  Assert-True $config.Contains("<CommonModule>$n</CommonModule>") "Configuration.xml does not register $n"
 }
-foreach($n in @("ERP_ЗапросыРегистрацииEOR","ERP_СвязиEOR","ERP_ВходящиеСобытияEOR")){
+foreach($n in @("ERP_ЗапросыРегистрацииEOR","ERP_СвязиEOR","ERP_ВходящиеСобытияEOR","ERP_ВходящиеСобытияPDM")){
  Assert-True $config.Contains("<InformationRegister>$n</InformationRegister>") "Configuration.xml does not register $n"
 }
 Assert-True (-not $config.Contains("<ScheduledJob>ERP_RabbitMQConsumer</ScheduledJob>")) "ERP Consumer must not be scheduled"
@@ -42,4 +43,7 @@ Assert-True (-not $producerCode.Contains("НачатьТранзакцию") -an
 Assert-True ($inbox.Contains("ERPSourceObjectRegistrationConfirmed") -and $inbox.Contains("ERP_СвязиEOR.СоздатьМенеджерЗаписи") -and $inbox.Contains("ERP_ВходящиеСобытияEOR.СоздатьМенеджерЗаписи")) "ERP confirmation Inbox/mapping is missing"
 Assert-True ($inbox.Contains("ЗафиксироватьТранзакцию()") -and $inbox.Contains("ОтменитьТранзакцию()")) "ERP Inbox transaction is missing"
 Assert-True ($consumer.Contains("eor_to_erp_events") -and $consumer.Contains("ERP_RabbitMQInbox.ОбработатьСобытиеRabbitMQ") -and $consumer.Contains("ERP_RabbitMQТранспорт.ПодтвердитьСообщение")) "ERP EOR confirmation Consumer/ACK path is missing"
+Assert-True ($consumer.Contains("pdm_to_erp_events") -and $consumer.Contains("ERP_RabbitMQOutbox.ЗаписатьЗапросРегистрацииEORВТранзакции") -and $consumer.Contains("ERP_ВходящиеСобытияPDM.СоздатьМенеджерЗаписи")) "PDM snapshot import/Inbox/ERP registration Outbox path is missing"
+Assert-True ($consumer.Contains("PDMSystemInstance <> Настройки.PDMSystemInstance") -and $consumer.Contains("NomenclatureSnapshotPublished")) "PDM snapshot source/event validation is missing"
+Assert-True ($outbox.Contains("ERP_EOR_OUTBOX_SNAPSHOT_CONFLICT")) "ERP registration Outbox must reject changed snapshot for a repeated source request"
 Write-Host "ERP EOR RabbitMQ package: static checks passed."
