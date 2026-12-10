@@ -37,6 +37,7 @@
     ВиртуальныйХост = "";
     SourceSystemInstance = "";
     PDMSystemCode = "";
+    PDMSystemInstance = "";
     ERPSystemCode = "";
     EORSystemInstance = "";
 
@@ -47,6 +48,7 @@
         Или Не Данные.Свойство("VirtualHost", ВиртуальныйХост)
         Или Не Данные.Свойство("SourceSystemInstance", SourceSystemInstance)
         Или Не Данные.Свойство("PDMSystemCode", PDMSystemCode)
+        Или Не Данные.Свойство("PDMSystemInstance", PDMSystemInstance)
         Или Не Данные.Свойство("ERPSystemCode", ERPSystemCode)
         Или Не Данные.Свойство("EORSystemInstance", EORSystemInstance) Тогда
         ВызватьИсключение "В файле настроек ERP RabbitMQ отсутствуют обязательные поля.";
@@ -69,6 +71,9 @@
         Или ТипЗнч(PDMSystemCode) <> Тип("Строка")
         Или ПустаяСтрока(PDMSystemCode)
         Или СтрДлина(PDMSystemCode) > 50
+        Или ТипЗнч(PDMSystemInstance) <> Тип("Строка")
+        Или ПустаяСтрока(PDMSystemInstance)
+        Или СтрДлина(PDMSystemInstance) > 50
         Или ТипЗнч(ERPSystemCode) <> Тип("Строка")
         Или ПустаяСтрока(ERPSystemCode)
         Или СтрДлина(ERPSystemCode) > 50
@@ -79,7 +84,7 @@
     КонецЕсли;
 
     Возврат Новый Структура(
-        "Сервер,Порт,Пользователь,Пароль,ВиртуальныйХост,SourceSystemInstance,PDMSystemCode,ERPSystemCode,EORSystemInstance",
+        "Сервер,Порт,Пользователь,Пароль,ВиртуальныйХост,SourceSystemInstance,PDMSystemCode,PDMSystemInstance,ERPSystemCode,EORSystemInstance",
         Сервер,
         Порт,
         Пользователь,
@@ -87,6 +92,7 @@
         ВиртуальныйХост,
         SourceSystemInstance,
         PDMSystemCode,
+        PDMSystemInstance,
         ERPSystemCode,
         EORSystemInstance
     );
