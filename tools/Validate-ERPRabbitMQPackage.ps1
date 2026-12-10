@@ -6,6 +6,7 @@ function Assert-True { param([bool]$Condition,[string]$Message) if(-not $Conditi
 
 $xmlFiles=@(
  "Configuration.xml",
+ "DataProcessors/ЗагрузкаПроизводственнойНСИ.xml",
  "InformationRegisters/ERP_ЗапросыРегистрацииEOR.xml",
  "InformationRegisters/ERP_СвязиEOR.xml",
  "InformationRegisters/ERP_ВходящиеСобытияEOR.xml",
@@ -45,5 +46,18 @@ Assert-True ($inbox.Contains("ЗафиксироватьТранзакцию()")
 Assert-True ($consumer.Contains("eor_to_erp_events") -and $consumer.Contains("ERP_RabbitMQInbox.ОбработатьСобытиеRabbitMQ") -and $consumer.Contains("ERP_RabbitMQТранспорт.ПодтвердитьСообщение")) "ERP EOR confirmation Consumer/ACK path is missing"
 Assert-True ($consumer.Contains("pdm_to_erp_events") -and $consumer.Contains("ERP_RabbitMQOutbox.ЗаписатьЗапросРегистрацииEORВТранзакции") -and $consumer.Contains("ERP_ВходящиеСобытияPDM.СоздатьМенеджерЗаписи")) "PDM snapshot import/Inbox/ERP registration Outbox path is missing"
 Assert-True ($consumer.Contains("PDMSystemInstance <> Настройки.PDMSystemInstance") -and $consumer.Contains("NomenclatureSnapshotPublished")) "PDM snapshot source/event validation is missing"
+$importer=Get-Content -LiteralPath (Join-Path $Root "DataProcessors/ЗагрузкаПроизводственнойНСИ/Ext/ObjectModule.bsl") -Raw -Encoding UTF8
+Assert-True ($importer.Contains("Функция ВыполнитьЗагрузкуНоменклатурыИзJSON(") -and $importer.Contains("Знач СсылкаИсточникаДанных,") -and $importer.Contains("Знач PDMSourceObjectId,") -and $importer.Contains("Знач Снимок) Экспорт")) "The native ERP PDM JSON importer contract is missing"
+Assert-True ($consumer.Contains("ВыполнитьЗагрузкуНоменклатурыИзJSON(") -and $consumer.Contains("Сообщение.Body") -and $consumer.Contains("СсылкаИсточникаДанных")) "PDM consumer is not wired to the native ERP importer"
+Assert-True ($importer.Contains('СнимокДляЗагрузки.Вставить("Идентификатор", PDMSourceObjectId)') -and $importer.Contains("ERPObjectId")) "Native importer must preserve the PDM source identity and return the ERP nomenclature reference"
+$pdmInboxXml=Get-Content -LiteralPath (Join-Path $Root "InformationRegisters/ERP_ВходящиеСобытияPDM.xml") -Raw -Encoding UTF8
+$uuidValues=[regex]::Matches($pdmInboxXml,'\buuid="([^"]+)"') | ForEach-Object { $_.Groups[1].Value }
+Assert-True ($uuidValues.Count -gt 0 -and @($uuidValues | Select-Object -Unique).Count -eq $uuidValues.Count) "ERP_ВходящиеСобытияPDM contains duplicate or missing metadata UUIDs"
+$settingsExample=Join-Path $Root "settings/RabbitMQ.example.json"
+Assert-True (Test-Path -LiteralPath $settingsExample -PathType Leaf) "Missing settings/RabbitMQ.example.json"
+try { $example=Get-Content -LiteralPath $settingsExample -Raw -Encoding UTF8 | ConvertFrom-Json } catch { throw "Invalid settings/RabbitMQ.example.json" }
+foreach($key in @("Server","Port","Username","Password","VirtualHost","SourceSystemInstance","PDMSystemCode","PDMSystemInstance","ERPSystemCode","EORSystemInstance")){
+ Assert-True ($null -ne $example.PSObject.Properties[$key]) "RabbitMQ settings example misses key $key"
+}
 Assert-True ($outbox.Contains("ERP_EOR_OUTBOX_SNAPSHOT_CONFLICT")) "ERP registration Outbox must reject changed snapshot for a repeated source request"
 Write-Host "ERP EOR RabbitMQ package: static checks passed."
