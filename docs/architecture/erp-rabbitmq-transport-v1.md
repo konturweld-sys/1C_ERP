@@ -29,7 +29,25 @@ Register `ERP_ЗапросыРегистрацииEOR` stores the immutable enve
 
 uses PinkRabbitMQ Publisher Confirms, persistent delivery and mandatory routing. Success requires the strict confirmed/routed/outcomeCertain result. Retry uses the same MessageId. The dispatcher uses a database lease and fenced finalization. No scheduled job is registered.
 
-### EOR → ERP confirmation
+### PDM → ERP snapshot import
+
+- Queue: `pdm_to_erp_events`.
+- Event: `NomenclatureSnapshotPublished`.
+- Schema: `1.0`; entity type: `Nomenclature`.
+- The consumer validates the configured PDM instance, PDM source object ID, EOR EntityId, causation/request MessageId, entity version, AMQP MessageId and payload identity.
+- The consumer resolves the PDM import source by `PDMSystemCode` in `Справочник.ИсточникиЗагрузкиПроизводственнойНСИ`; the source must be active, pass `ПроверитьЗаполнение()`, and use JSON format.
+- The existing ERP importer `ЗагрузкаПроизводственнойНСИ.ВыполнитьЗагрузкуНоменклатурыИзJSON` imports the snapshot using the PDM source object ID as the stable source identifier.
+- After import, ERP writes `ERPSourceObjectRegistrationRequested` to its Outbox and records the original event in the dedicated `ERP_ВходящиеСобытияPDM` register. Inbox and ERP Outbox are committed in one transaction; ACK follows that commit.
+- Repeated delivery with the same PDM instance, MessageId and exact envelope returns the saved result without re-import. Reuse of MessageId with changed content is rejected. The Outbox also rejects a changed snapshot for an existing EOR registration identity.
+- The importer's own object write and the subsequent Inbox/Outbox transaction are separate transactions. If the process stops between them, the broker message remains unacknowledged; redelivery reuses the PDM source mapping and completes the missing Outbox/Inbox step. This is an intentional recoverable boundary, not a claim of one cross-module transaction.
+
+Manual consumer entry point:
+
+`ERP_RabbitMQConsumer.ОбработатьПакетPDMИзФайла(Лимит)`
+
+Only one manual PDM consumer invocation should be run at a time. No scheduled job or automatic consumer startup is added.
+
+## EOR → ERP confirmation
 
 - Queue: `eor_to_erp_events`.
 - Event: `ERPSourceObjectRegistrationConfirmed`.
@@ -53,7 +71,8 @@ Required keys:
 
 - `Server`, `Port`, `Username`, `Password`, `VirtualHost`
 - `SourceSystemInstance` — ERP instance code known to EOR
-- `PDMSystemCode` — PDM information-system code
+- `PDMSystemCode` — code of the configured PDM import source in ERP catalog `ИсточникиЗагрузкиПроизводственнойНСИ`
+- `PDMSystemInstance` — exact PDM instance identifier accepted from `SourceSystemInstance` in incoming events
 - `ERPSystemCode` — ERP information-system code
 - `EORSystemInstance` — EOR instance code used to validate confirmations
 
@@ -65,7 +84,7 @@ No credentials are stored in source control. The transport does not declare or m
 
 ## Remaining integration dependency
 
-The current ERP main did not contain a RabbitMQ PDM importer. Therefore this package provides the Outbox producer API and confirmation consumer, but it does not yet automatically invoke the producer after PDM snapshot import. The next ERP step is to connect the API to the agreed `pdm_to_erp_events` import handler without replacing or guessing existing nomenclature import rules.
+The manual PDM → ERP Consumer is now wired to the existing production NSI importer. The remaining gates are platform metadata import/compile, configuration of the exact PDM instance and source code in the protected settings, and non-production end-to-end verification.
 
 ## Verification status
 
