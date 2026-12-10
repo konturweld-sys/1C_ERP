@@ -71,7 +71,8 @@
     |   Outbox.MessageId КАК MessageId,
     |   Outbox.PDMSystemInstance КАК PDMSystemInstance,
     |   Outbox.PDMSourceObjectId КАК PDMSourceObjectId,
-    |   Outbox.PDMRequestMessageId КАК PDMRequestMessageId
+    |   Outbox.PDMRequestMessageId КАК PDMRequestMessageId,
+    |   Outbox.EnvelopeJSON КАК EnvelopeJSON
     |ИЗ
     |   РегистрСведений.ERP_ЗапросыРегистрацииEOR КАК Outbox
     |ГДЕ
@@ -89,6 +90,22 @@
             Или ВыборкаСуществующих.PDMRequestMessageId <> PDMRequestMessageId Тогда
             ВызватьИсключение "ERP_EOR_OUTBOX_IDENTITY_CONFLICT";
         КонецЕсли;
+
+        ЧтениеСуществующегоJSON = Новый ЧтениеJSON;
+        ЧтениеСуществующегоJSON.УстановитьСтроку(ВыборкаСуществующих.EnvelopeJSON);
+        СуществующийEnvelope = ПрочитатьJSON(ЧтениеСуществующегоJSON);
+        ЧтениеСуществующегоJSON.Закрыть();
+        СуществующийPayload = Неопределено;
+        СуществующийСнимок = Неопределено;
+        Если ТипЗнч(СуществующийEnvelope) <> Тип("Структура")
+            Или Не СуществующийEnvelope.Свойство("Payload", СуществующийPayload)
+            Или ТипЗнч(СуществующийPayload) <> Тип("Структура")
+            Или Не СуществующийPayload.Свойство("InitialSnapshot", СуществующийСнимок)
+            Или ТипЗнч(СуществующийСнимок) <> Тип("Структура")
+            Или СериализоватьJSON(СуществующийСнимок) <> СериализоватьJSON(InitialSnapshot) Тогда
+            ВызватьИсключение "ERP_EOR_OUTBOX_SNAPSHOT_CONFLICT";
+        КонецЕсли;
+
         Возврат ВыборкаСуществующих.MessageId;
     КонецЦикла;
 
