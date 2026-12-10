@@ -105,6 +105,7 @@
             Или ERPSystemInstance <> Настройки.SourceSystemInstance
             Или ERPSourceObjectId <> SourceObjectId
             Или PayloadEntityType <> EntityType
+            Или ТипЗнч(PayloadEntityVersion) <> Тип("Число")
             Или PayloadEntityVersion <> EntityVersion
             Или Linked <> Истина Тогда
             ВызватьИсключение "CONFIRMATION_PAYLOAD_MISMATCH";

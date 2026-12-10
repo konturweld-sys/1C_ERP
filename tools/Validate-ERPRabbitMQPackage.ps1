@@ -32,7 +32,7 @@ $outbox=Get-Content -LiteralPath (Join-Path $Root "CommonModules/ERP_RabbitMQOut
 $inbox=Get-Content -LiteralPath (Join-Path $Root "CommonModules/ERP_RabbitMQInbox/Ext/Module.bsl") -Raw -Encoding UTF8
 $consumer=Get-Content -LiteralPath (Join-Path $Root "CommonModules/ERP_RabbitMQConsumer/Ext/Module.bsl") -Raw -Encoding UTF8
 Assert-True ($transport.Contains("BasicPublishConfirmed") -and $transport.Contains("BasicConsume") -and $transport.Contains("BasicAck")) "PinkRabbitMQ publish/consume/ACK API is missing"
-Assert-True (-not [regex]::IsMatch($transport, "\\.\\s*DeclareQueue\\s*\\(") -and -not [regex]::IsMatch($transport, "\\.\\s*DeclareExchange\\s*\\(")) "Transport must not modify topology"
+Assert-True (-not [regex]::IsMatch($transport, "\.\s*DeclareQueue\s*\(") -and -not [regex]::IsMatch($transport, "\.\s*DeclareExchange\s*\(")) "Transport must not modify topology"
 Assert-True ($outbox.Contains("ERPSourceObjectRegistrationRequested") -and $outbox.Contains("erp_to_eor_events")) "ERP registration request producer/route is missing"
 Assert-True ($outbox.Contains("ЗаписатьЗапросРегистрацииEORВТранзакции") -and $outbox.Contains("ВладелецАренды") -and $outbox.Contains("АрендаДоUTC") -and $outbox.Contains("ОпубликоватьПодтвержденно")) "ERP Outbox lease/confirm path is missing"
 $producerStart = $outbox.IndexOf("Функция ЗаписатьЗапросРегистрацииEORВТранзакции")
