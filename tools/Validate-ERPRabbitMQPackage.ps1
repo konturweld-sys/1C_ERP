@@ -28,6 +28,7 @@ foreach($n in @("ERP_RabbitMQТранспорт","ERP_RabbitMQOutbox","ERP_Rabbi
 foreach($n in @("ERP_ЗапросыРегистрацииEOR","ERP_СвязиEOR","ERP_ВходящиеСобытияEOR","ERP_ВходящиеСобытияPDM")){
  Assert-True $config.Contains("<InformationRegister>$n</InformationRegister>") "Configuration.xml does not register $n"
 }
+Assert-True $config.Contains("<DataProcessor>ЗагрузкаПроизводственнойНСИ</DataProcessor>") "Native ERP import processor is not registered"
 Assert-True (-not $config.Contains("<ScheduledJob>ERP_RabbitMQConsumer</ScheduledJob>")) "ERP Consumer must not be scheduled"
 $transport=Get-Content -LiteralPath (Join-Path $Root "CommonModules/ERP_RabbitMQТранспорт/Ext/Module.bsl") -Raw -Encoding UTF8
 $outbox=Get-Content -LiteralPath (Join-Path $Root "CommonModules/ERP_RabbitMQOutbox/Ext/Module.bsl") -Raw -Encoding UTF8
