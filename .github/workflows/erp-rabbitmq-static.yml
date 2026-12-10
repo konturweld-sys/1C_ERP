@@ -1,0 +1,27 @@
+name: ERP RabbitMQ static validation
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'Configuration.xml'
+      - 'CommonModules/ERP_RabbitMQ*/**'
+      - 'InformationRegisters/ERP_*EOR.xml'
+      - 'docs/architecture/erp-rabbitmq-transport-v1.md'
+      - 'tools/Validate-ERPRabbitMQPackage.ps1'
+      - '.github/workflows/erp-rabbitmq-static.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate ERP RabbitMQ metadata and source contracts
+        shell: pwsh
+        run: ./tools/Validate-ERPRabbitMQPackage.ps1
