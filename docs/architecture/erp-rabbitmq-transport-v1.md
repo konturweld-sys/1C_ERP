@@ -89,3 +89,11 @@ The manual PDM → ERP Consumer is now wired to the existing production NSI impo
 ## Verification status
 
 Repository-level static checks only. Not yet compiled/imported in ERP, not tested against the installed PinkRabbitMQ DLL, and not exercised against a live RabbitMQ broker. No production changes and no automatic jobs.
+
+
+## Test deployment package
+
+- Settings template: `settings/RabbitMQ.example.json` (credentials must be replaced outside Git).
+- Test installation and acceptance procedure: `docs/deployment/erp-rabbitmq-test-installation-v1.md`.
+- The ERP PDM consumer is wired to the exported native importer method `ЗагрузкаПроизводственнойНСИ.ВыполнитьЗагрузкуНоменклатурыИзJSON(Источник, PDMSourceObjectId, Snapshot)`; the signature and the PDM snapshot field contract have been checked against the repository sources.
+- Consumer shutdown calls PinkRabbitMQ `BasicCancel` before releasing the AddIn object. The connection must be dropped to return unacknowledged deliveries to RabbitMQ.
