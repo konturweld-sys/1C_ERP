@@ -293,6 +293,47 @@
             ВызватьИсключение "PDM_DATA_SOURCE_NOT_AUTHORIZED";
         КонецЕсли;
 
+        // Быстрый Inbox check до импорта: повтор завершённого сообщения
+        // не должен повторно менять ERP-объект.
+        НачатьТранзакцию();
+        Попытка
+            БлокировкаInbox = Новый БлокировкаДанных;
+            ЭлементInbox = БлокировкаInbox.Добавить("РегистрСведений.ERP_ВходящиеСобытияPDM");
+            ЭлементInbox.УстановитьЗначение("PDMSystemInstance", PDMSystemInstance);
+            ЭлементInbox.УстановитьЗначение("MessageId", MessageId);
+            БлокировкаInbox.Заблокировать();
+
+            ЗапросInbox = Новый Запрос;
+            ЗапросInbox.Текст =
+            "ВЫБРАТЬ ПЕРВЫЕ 1
+            |   Inbox.EnvelopeJSON КАК EnvelopeJSON,
+            |   Inbox.Статус КАК Статус
+            |ИЗ
+            |   РегистрСведений.ERP_ВходящиеСобытияPDM КАК Inbox
+            |ГДЕ
+            |   Inbox.PDMSystemInstance = &PDMSystemInstance
+            |   И Inbox.MessageId = &MessageId";
+            ЗапросInbox.УстановитьПараметр("PDMSystemInstance", PDMSystemInstance);
+            ЗапросInbox.УстановитьПараметр("MessageId", MessageId);
+            ВыборкаInbox = ЗапросInbox.Выполнить().Выбрать();
+
+            Если ВыборкаInbox.Следующий() Тогда
+                Если ВыборкаInbox.EnvelopeJSON <> ТелоСообщенияJSON
+                    Или ВыборкаInbox.Статус <> "Processed" Тогда
+                    ВызватьИсключение "INBOX_MESSAGE_ID_CONFLICT";
+                КонецЕсли;
+                ЗафиксироватьТранзакцию();
+                Результат.Успех = Истина;
+                Результат.Повтор = Истина;
+                Возврат Результат;
+            КонецЕсли;
+
+            ЗафиксироватьТранзакцию();
+        Исключение
+            ОтменитьТранзакцию();
+            ВызватьИсключение;
+        КонецПопытки;
+
         РезультатИмпорта = Обработки.ЗагрузкаПроизводственнойНСИ.Создать().ВыполнитьЗагрузкуНоменклатурыИзJSON(
             СсылкаИсточникаДанных,
             SourceObjectId,
@@ -304,11 +345,41 @@
             Возврат Результат;
         КонецЕсли;
 
-        // Импортёр сохраняет сопоставление по PDM SourceObjectId.
-        // При повторной доставке он обновляет тот же ERP-объект; Outbox ниже
-        // обеспечивает стабильный MessageId запроса регистрации в EOR.
+        // Outbox и Inbox фиксируются одной транзакцией после успешного импорта.
+        // Повторная доставка с тем же MessageId и тем же envelope безопасна.
         НачатьТранзакцию();
         Попытка
+            БлокировкаInbox = Новый БлокировкаДанных;
+            ЭлементInbox = БлокировкаInbox.Добавить("РегистрСведений.ERP_ВходящиеСобытияPDM");
+            ЭлементInbox.УстановитьЗначение("PDMSystemInstance", PDMSystemInstance);
+            ЭлементInbox.УстановитьЗначение("MessageId", MessageId);
+            БлокировкаInbox.Заблокировать();
+
+            ЗапросInbox = Новый Запрос;
+            ЗапросInbox.Текст =
+            "ВЫБРАТЬ ПЕРВЫЕ 1
+            |   Inbox.EnvelopeJSON КАК EnvelopeJSON,
+            |   Inbox.Статус КАК Статус
+            |ИЗ
+            |   РегистрСведений.ERP_ВходящиеСобытияPDM КАК Inbox
+            |ГДЕ
+            |   Inbox.PDMSystemInstance = &PDMSystemInstance
+            |   И Inbox.MessageId = &MessageId";
+            ЗапросInbox.УстановитьПараметр("PDMSystemInstance", PDMSystemInstance);
+            ЗапросInbox.УстановитьПараметр("MessageId", MessageId);
+            ВыборкаInbox = ЗапросInbox.Выполнить().Выбрать();
+
+            Если ВыборкаInbox.Следующий() Тогда
+                Если ВыборкаInbox.EnvelopeJSON <> ТелоСообщенияJSON
+                    Или ВыборкаInbox.Статус <> "Processed" Тогда
+                    ВызватьИсключение "INBOX_MESSAGE_ID_CONFLICT";
+                КонецЕсли;
+                ЗафиксироватьТранзакцию();
+                Результат.Успех = Истина;
+                Результат.Повтор = Истина;
+                Возврат Результат;
+            КонецЕсли;
+
             ERP_RabbitMQOutbox.ЗаписатьЗапросРегистрацииEORВТранзакции(
                 РезультатИмпорта.ERPObjectId,
                 EntityId,
@@ -320,6 +391,18 @@
                 EntityVersion,
                 Snapshot
             );
+
+            ЗаписьInbox = РегистрыСведений.ERP_ВходящиеСобытияPDM.СоздатьМенеджерЗаписи();
+            ЗаписьInbox.PDMSystemInstance = PDMSystemInstance;
+            ЗаписьInbox.MessageId = MessageId;
+            ЗаписьInbox.EnvelopeJSON = ТелоСообщенияJSON;
+            ЗаписьInbox.EntityId = EntityId;
+            ЗаписьInbox.SourceObjectId = SourceObjectId;
+            ЗаписьInbox.RequestMessageId = CausationId;
+            ЗаписьInbox.Статус = "Processed";
+            ЗаписьInbox.ДатаОбработкиUTC = ТекущаяУниверсальнаяДата();
+            ЗаписьInbox.Записать();
+
             ЗафиксироватьТранзакцию();
         Исключение
             ОтменитьТранзакцию();
