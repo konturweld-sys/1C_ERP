@@ -33,7 +33,7 @@ $transport=Get-Content -LiteralPath (Join-Path $Root "CommonModules/ERP_RabbitMQ
 $outbox=Get-Content -LiteralPath (Join-Path $Root "CommonModules/ERP_RabbitMQOutbox/Ext/Module.bsl") -Raw -Encoding UTF8
 $inbox=Get-Content -LiteralPath (Join-Path $Root "CommonModules/ERP_RabbitMQInbox/Ext/Module.bsl") -Raw -Encoding UTF8
 $consumer=Get-Content -LiteralPath (Join-Path $Root "CommonModules/ERP_RabbitMQConsumer/Ext/Module.bsl") -Raw -Encoding UTF8
-Assert-True ($transport.Contains("BasicPublishConfirmed") -and $transport.Contains("BasicConsume") -and $transport.Contains("BasicAck")) "PinkRabbitMQ publish/consume/ACK API is missing"
+Assert-True ($transport.Contains("BasicPublishConfirmed") -and $transport.Contains("BasicConsume") -and $transport.Contains("BasicAck") -and $transport.Contains("BasicCancel")) "PinkRabbitMQ publish/consume/ACK/cancel API is missing"
 Assert-True (-not [regex]::IsMatch($transport, "\.\s*DeclareQueue\s*\(") -and -not [regex]::IsMatch($transport, "\.\s*DeclareExchange\s*\(")) "Transport must not modify topology"
 Assert-True ($outbox.Contains("ERPSourceObjectRegistrationRequested") -and $outbox.Contains("erp_to_eor_events")) "ERP registration request producer/route is missing"
 Assert-True ($outbox.Contains("ЗаписатьЗапросРегистрацииEORВТранзакции") -and $outbox.Contains("ВладелецАренды") -and $outbox.Contains("АрендаДоUTC") -and $outbox.Contains("ОпубликоватьПодтвержденно")) "ERP Outbox lease/confirm path is missing"
@@ -46,6 +46,7 @@ Assert-True ($inbox.Contains("ЗафиксироватьТранзакцию()")
 Assert-True ($consumer.Contains("eor_to_erp_events") -and $consumer.Contains("ERP_RabbitMQInbox.ОбработатьСобытиеRabbitMQ") -and $consumer.Contains("ERP_RabbitMQТранспорт.ПодтвердитьСообщение")) "ERP EOR confirmation Consumer/ACK path is missing"
 Assert-True ($consumer.Contains("pdm_to_erp_events") -and $consumer.Contains("ERP_RabbitMQOutbox.ЗаписатьЗапросРегистрацииEORВТранзакции") -and $consumer.Contains("ERP_ВходящиеСобытияPDM.СоздатьМенеджерЗаписи")) "PDM snapshot import/Inbox/ERP registration Outbox path is missing"
 Assert-True ($consumer.Contains("PDMSystemInstance <> Настройки.PDMSystemInstance") -and $consumer.Contains("NomenclatureSnapshotPublished")) "PDM snapshot source/event validation is missing"
+Assert-True ($transport.Contains("Процедура ОстановитьПотребление") -and $consumer.Contains("ERP_RabbitMQТранспорт.ОстановитьПотребление(Брокер)")) "Consumer cancellation/release path is missing"
 $importer=Get-Content -LiteralPath (Join-Path $Root "DataProcessors/ЗагрузкаПроизводственнойНСИ/Ext/ObjectModule.bsl") -Raw -Encoding UTF8
 Assert-True ($importer.Contains("Функция ВыполнитьЗагрузкуНоменклатурыИзJSON(") -and $importer.Contains("Знач СсылкаИсточникаДанных,") -and $importer.Contains("Знач PDMSourceObjectId,") -and $importer.Contains("Знач Снимок) Экспорт")) "The native ERP PDM JSON importer contract is missing"
 Assert-True ($consumer.Contains("ВыполнитьЗагрузкуНоменклатурыИзJSON(") -and $consumer.Contains("Сообщение.Body") -and $consumer.Contains("СсылкаИсточникаДанных")) "PDM consumer is not wired to the native ERP importer"
