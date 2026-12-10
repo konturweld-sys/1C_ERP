@@ -34,7 +34,7 @@ $consumer=Get-Content -LiteralPath (Join-Path $Root "CommonModules/ERP_RabbitMQC
 Assert-True ($transport.Contains("BasicPublishConfirmed") -and $transport.Contains("BasicConsume") -and $transport.Contains("BasicAck")) "PinkRabbitMQ publish/consume/ACK API is missing"
 Assert-True (-not $transport.Contains("DeclareQueue") -and -not $transport.Contains("DeclareExchange")) "Transport must not modify topology"
 Assert-True ($outbox.Contains("ERPSourceObjectRegistrationRequested") -and $outbox.Contains("erp_to_eor_events")) "ERP registration request producer/route is missing"
-Assert-True ($outbox.Contains("ВладелецАренды") -and $outbox.Contains("АрендаДоUTC") -and $outbox.Contains("ОпубликоватьПодтвержденно")) "ERP Outbox lease/confirm path is missing"
+Assert-True ($outbox.Contains("ЗаписатьЗапросРегистрацииEORВТранзакции") -and $outbox.Contains("ВладелецАренды") -and $outbox.Contains("АрендаДоUTC") -and $outbox.Contains("ОпубликоватьПодтвержденно")) "ERP Outbox lease/confirm path is missing"
 Assert-True ($inbox.Contains("ERPSourceObjectRegistrationConfirmed") -and $inbox.Contains("ERP_СвязиEOR.СоздатьМенеджерЗаписи") -and $inbox.Contains("ERP_ВходящиеСобытияEOR.СоздатьМенеджерЗаписи")) "ERP confirmation Inbox/mapping is missing"
 Assert-True ($inbox.Contains("ЗафиксироватьТранзакцию()") -and $inbox.Contains("ОтменитьТранзакцию()")) "ERP Inbox transaction is missing"
 Assert-True ($consumer.Contains("eor_to_erp_events") -and $consumer.Contains("ERP_RabbitMQInbox.ОбработатьСобытиеRabbitMQ") -and $consumer.Contains("ERP_RabbitMQТранспорт.ПодтвердитьСообщение")) "ERP EOR confirmation Consumer/ACK path is missing"

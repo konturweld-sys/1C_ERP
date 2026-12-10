@@ -17,9 +17,9 @@ This package adds the ERP side of the registration request/confirmation cycle. I
 
 The public producer entry point is:
 
-`ERP_RabbitMQOutbox.ПоставитьЗапросРегистрацииEOR(...)`
+`ERP_RabbitMQOutbox.ЗаписатьЗапросРегистрацииEORВТранзакции(...)`
 
-It must be called by the ERP PDM-import handler after the ERP nomenclature object has been saved and the PDM envelope's `EntityId` is known. The function accepts the imported PDM identifiers and the ERP snapshot as arguments. It does not create or rewrite the ERP nomenclature object.
+It must be called by the ERP PDM-import handler **inside the same transaction** that writes the ERP nomenclature object, after its reference and the PDM envelope's `EntityId` are available. The function deliberately does not begin or commit a transaction; it writes the Outbox row into the caller's transaction. The caller supplies the ERP instance code, imported PDM identifiers, entity version and ERP snapshot. It does not create or rewrite the ERP nomenclature object.
 
 ### Outbox
 
