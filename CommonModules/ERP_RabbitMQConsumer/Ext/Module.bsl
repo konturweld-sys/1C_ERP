@@ -235,6 +235,7 @@
         Если EventType <> "NomenclatureSnapshotPublished"
             Или SchemaVersion <> "1.0"
             Или EntityType <> "Nomenclature"
+            Или PDMSystemInstance <> Настройки.PDMSystemInstance
             Или ТипЗнч(PDMSystemInstance) <> Тип("Строка")
             Или ПустаяСтрока(PDMSystemInstance)
             Или СтрДлина(PDMSystemInstance) > 50
