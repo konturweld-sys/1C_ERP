@@ -1,0 +1,41 @@
+[CmdletBinding()]
+param()
+$ErrorActionPreference = "Stop"
+$Root = Split-Path -Parent $PSScriptRoot
+function Assert-True { param([bool]$Condition,[string]$Message) if(-not $Condition){throw $Message} }
+
+$xmlFiles=@(
+ "Configuration.xml",
+ "InformationRegisters/ERP_ЗапросыРегистрацииEOR.xml",
+ "InformationRegisters/ERP_СвязиEOR.xml",
+ "InformationRegisters/ERP_ВходящиеСобытияEOR.xml",
+ "CommonModules/ERP_RabbitMQТранспорт.xml",
+ "CommonModules/ERP_RabbitMQOutbox.xml",
+ "CommonModules/ERP_RabbitMQInbox.xml",
+ "CommonModules/ERP_RabbitMQConsumer.xml"
+)
+foreach($relative in $xmlFiles){
+ $path=Join-Path $Root $relative
+ Assert-True (Test-Path -LiteralPath $path -PathType Leaf) "Missing: $relative"
+ try{[xml](Get-Content -LiteralPath $path -Raw -Encoding UTF8)|Out-Null}catch{throw "Invalid XML: $relative"}
+}
+$config=Get-Content -LiteralPath (Join-Path $Root "Configuration.xml") -Raw -Encoding UTF8
+foreach($n in @("ERP_RabbitMQТранспорт","ERP_RabbitMQOutbox","ERP_RabbitMQInbox","ERP_RabbitMQConsumer")){
+ Assert-True $config.Contains("<CommonModule>$n</CommonModule>") "Configuration.xml does not register $n"
+}
+foreach($n in @("ERP_ЗапросыРегистрацииEOR","ERP_СвязиEOR","ERP_ВходящиеСобытияEOR")){
+ Assert-True $config.Contains("<InformationRegister>$n</InformationRegister>") "Configuration.xml does not register $n"
+}
+Assert-True (-not $config.Contains("<ScheduledJob>ERP_RabbitMQConsumer</ScheduledJob>")) "ERP Consumer must not be scheduled"
+$transport=Get-Content -LiteralPath (Join-Path $Root "CommonModules/ERP_RabbitMQТранспорт/Ext/Module.bsl") -Raw -Encoding UTF8
+$outbox=Get-Content -LiteralPath (Join-Path $Root "CommonModules/ERP_RabbitMQOutbox/Ext/Module.bsl") -Raw -Encoding UTF8
+$inbox=Get-Content -LiteralPath (Join-Path $Root "CommonModules/ERP_RabbitMQInbox/Ext/Module.bsl") -Raw -Encoding UTF8
+$consumer=Get-Content -LiteralPath (Join-Path $Root "CommonModules/ERP_RabbitMQConsumer/Ext/Module.bsl") -Raw -Encoding UTF8
+Assert-True ($transport.Contains("BasicPublishConfirmed") -and $transport.Contains("BasicConsume") -and $transport.Contains("BasicAck")) "PinkRabbitMQ publish/consume/ACK API is missing"
+Assert-True (-not $transport.Contains("DeclareQueue") -and -not $transport.Contains("DeclareExchange")) "Transport must not modify topology"
+Assert-True ($outbox.Contains("ERPSourceObjectRegistrationRequested") -and $outbox.Contains("erp_to_eor_events")) "ERP registration request producer/route is missing"
+Assert-True ($outbox.Contains("ВладелецАренды") -and $outbox.Contains("АрендаДоUTC") -and $outbox.Contains("ОпубликоватьПодтвержденно")) "ERP Outbox lease/confirm path is missing"
+Assert-True ($inbox.Contains("ERPSourceObjectRegistrationConfirmed") -and $inbox.Contains("ERP_СвязиEOR.СоздатьМенеджерЗаписи") -and $inbox.Contains("ERP_ВходящиеСобытияEOR.СоздатьМенеджерЗаписи")) "ERP confirmation Inbox/mapping is missing"
+Assert-True ($inbox.Contains("ЗафиксироватьТранзакцию()") -and $inbox.Contains("ОтменитьТранзакцию()")) "ERP Inbox transaction is missing"
+Assert-True ($consumer.Contains("eor_to_erp_events") -and $consumer.Contains("ERP_RabbitMQInbox.ОбработатьСобытиеRabbitMQ") -and $consumer.Contains("ERP_RabbitMQТранспорт.ПодтвердитьСообщение")) "ERP EOR confirmation Consumer/ACK path is missing"
+Write-Host "ERP EOR RabbitMQ package: static checks passed."
